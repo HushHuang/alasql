@@ -39,10 +39,11 @@ console.log(yields); // 2
 Set `yieldFn` back to `null` for the built-in scheduler. Set `yieldIntervalMs` back to
 `false` to disable yielding. These options apply to subsequent batches.
 
-With yielding enabled, the next statement resumes in the database selected by the batch,
-even if a second batch ran `USE` while the first was waiting for input. The default
-`false` setting keeps the existing shared database selection. Avoid overlapping batches
-that switch databases in that mode.
+An async batch starts in the database selected when you call it. The next statement
+resumes in the database selected by the batch, even when yielding is off and a second
+caller ran `USE` while the batch was waiting for input. To switch databases between
+statements, include `USE` in the batch. The current database is still shared outside
+the batch, so select a database explicitly before starting unrelated work.
 
 Yielding does not isolate changes to the data. Other work can still change a table
 while the batch is paused. A single long query can still hold up the page. For that

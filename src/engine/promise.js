@@ -51,18 +51,19 @@ export default function install(alasql, internal) {
 
 	const sequentialPromiseResolver = (promiseData, Promise) => {
 		var startingPoint = Promise.resolve([]);
-		const pause = promiseData.length > 1 && internal.batchYield();
+		const batch = promiseData.length > 1;
+		const pause = batch && internal.batchYield();
 		let database = alasql.useid;
 		// Save USE before another batch can run its next microtask.
 		const remember =
-			pause &&
+			batch &&
 			(() => {
 				database = alasql.useid;
 			});
 
 		promiseData.forEach(p => {
 			startingPoint = startingPoint.then(previousResult => {
-				if (pause) alasql.use(database);
+				if (batch) alasql.use(database);
 				const run = () =>
 					promiseExec(p.sql, p.params, p.i, p.length, remember).then(result => [
 						...previousResult,

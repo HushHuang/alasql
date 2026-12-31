@@ -151,10 +151,29 @@ describe('Test 2980 - yielding between async statements', function () {
 		}
 	});
 
+	it('writes to each batch database without enabling yields', async function () {
+		const original = alasql.useid;
+		const dbs = ['left2980', 'right2980'];
+		options.yieldIntervalMs = false;
+		try {
+			for (const db of dbs) {
+				alasql('CREATE DATABASE ' + db + '; USE ' + db + '; CREATE TABLE t (n INT)');
+			}
+			const write = (db, i) => alasql.promise(['USE ' + db, 'INSERT INTO t VALUES (' + i + ')']);
+			await Promise.all(dbs.map(write));
+			dbs.forEach((db, i) => {
+				alasql.use(db);
+				assert.deepStrictEqual(alasql('SELECT COLUMN n FROM t'), [i]);
+			});
+		} finally {
+			alasql.use(original);
+			alasql('DROP DATABASE IF EXISTS left2980; DROP DATABASE IF EXISTS right2980');
+		}
+	});
+
 	it('resumes in the batch database after an asynchronous source returns', async function () {
 		const original = alasql.useid;
 		const other = 'other2980';
-		options.yieldIntervalMs = 0;
 		options.yieldFn = async () => {};
 		// Hold a query open while another caller selects a different database.
 		alasql.from.WAIT2980 = (arg, opts, cb, idx, query) => {
@@ -177,7 +196,14 @@ describe('Test 2980 - yielding between async statements', function () {
 			for (const statement of [wait, 'IF 1=1 ' + wait, 'BEGIN ' + wait + '; END']) {
 				const batch = ['USE first2980', statement, 'SELECT VALUE n FROM nums'];
 				const text = batch.join('; ');
-				results.push(await alasql.promise(batch), await alasql.promise(text), await callback(text));
+				for (const interval of [false, 0]) {
+					options.yieldIntervalMs = interval;
+					results.push(
+						await alasql.promise(batch),
+						await alasql.promise(text),
+						await callback(text)
+					);
+				}
 			}
 			for (const row of results) assert.strictEqual(row[2], 1);
 		} finally {

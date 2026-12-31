@@ -788,7 +788,8 @@ export default function install(alasql, internal) {
 			}
 		}
 
-		if (pause) adrunone[internal.batchMember] = true;
+		// A source can wait for input even when the batch never yields between statements.
+		adrunone[internal.batchMember] = true;
 		adrunone(); /** @todo Check, why data is empty here */
 		insync = false;
 	};
